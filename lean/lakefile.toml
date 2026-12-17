@@ -1,0 +1,10 @@
+name = "HorodeckiOppenheimWinter"
+version = "1.0.0"
+defaultTargets = ["HorodeckiOppenheimWinter", "AuditAxioms"]
+moreLeanArgs = ["-DwarningAsError=true"]
+
+[[lean_lib]]
+name = "HorodeckiOppenheimWinter"
+
+[[lean_lib]]
+name = "AuditAxioms"

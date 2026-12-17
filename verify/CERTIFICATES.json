@@ -1,0 +1,64 @@
+{
+  "ast_audit": [
+    0,
+    0,
+    0
+  ],
+  "cert_1_master_proof_nonflat": {
+    "dX": 2,
+    "dA": 2,
+    "dB": 2,
+    "rank_rho": 4,
+    "norm_B_sq": "2431057/2640625",
+    "norm_Z_sq": "2431057/2640625",
+    "bound_dX": 2,
+    "strict_gap": "2850193/2640625"
+  },
+  "cert_2_exact_equality": {
+    "quantum_dX2_trace_norm": "2",
+    "quantum_dX2_frob_sq": "5/8",
+    "quantum_dX3_trace_norm": "3",
+    "classical_dC4_trace_norm": "2"
+  },
+  "cert_3_schatten_p_phase_transition": {
+    "d=2_trace_norm": "5/4",
+    "d=3_trace_norm": "11/9",
+    "d=4_trace_norm": "19/16",
+    "strict_p_gt_2_violations": {
+      "d=2_p=6": {
+        "lhs_num": 736,
+        "rhs_num": 512,
+        "ratio_p_power": "23/16"
+      },
+      "d=4_p=4": {
+        "lhs_num": 736,
+        "rhs_num": 512,
+        "ratio_p_power": "23/16"
+      },
+      "d=8_p=3": {
+        "lhs_num": 1198,
+        "rhs_num": 1024,
+        "ratio_p_power": "599/512"
+      }
+    }
+  },
+  "cert_4_separable_locking_d4": {
+    "d": 4,
+    "dX": 2,
+    "dA": 4,
+    "dB": 8,
+    "rank_rho": 4,
+    "rank_abs_rho_TB": 40,
+    "trace_norm_exact": "3",
+    "no_locking_product_bound": 2,
+    "dmax_lambda_exact": 4,
+    "master_bound_exact": 4
+  },
+  "cert_5_dmax_correlated_nonproduct": {
+    "state": "GHZ_3",
+    "lambda": "2",
+    "norm_Z_sq": "4",
+    "trace_norm_exact": "2",
+    "master_bound_sq": "8"
+  }
+}
