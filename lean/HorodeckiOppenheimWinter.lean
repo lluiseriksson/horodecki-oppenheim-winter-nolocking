@@ -79,7 +79,7 @@ theorem sumInt_sq_shift (n : Nat) (f : Nat -> Int) (a : Int) :
       rw [hcast, Int.add_mul, Int.one_mul]
     omega
 
-/-- Theorem 1 (Step 4, Block-PSD factor): Universal Cauchy-Schwarz inequality over `Int`:
+/-- Part 1 (Lemma 2, Block-PSD factor): Universal Cauchy-Schwarz inequality over `Int`:
     `(sum_{k=0}^{n-1} f k)^2 <= n * sum_{k=0}^{n-1} (f k)^2` for every `n : Nat`. -/
 theorem cauchy_schwarz_fin (n : Nat) (f : Nat -> Int) :
     (sumInt n f) * (sumInt n f) <= (n : Int) * sumInt n (fun k => f k * f k) := by
@@ -129,7 +129,7 @@ theorem sumInt_swap (m n : Nat) (f : Nat -> Nat -> Int) :
     simp only [sumInt_succ, ihm]
     rw [<- sumInt_add]
 
-/-- Theorem 2 (Step 3, Weighted Hilbert-Schmidt Partial-Transpose Invariance):
+/-- Part 2 (Lemma 3, Weighted Hilbert-Schmidt Partial-Transpose Invariance):
     For every dimension `dB` and any weight `wB : Nat -> Int`, swapping the B-indices `(j, j')`
     leaves the product-weighted double sum identically invariant. -/
 theorem weighted_hs_pt_invariance_B (dB : Nat) (wB : Nat -> Int) (g : Nat -> Nat -> Int) :
@@ -173,7 +173,7 @@ theorem weighted_hs_pt_invariance_full (dX dA dB : Nat)
   congr 1; funext ip
   exact hinner x xp i ip
 
-/-- Theorem 3 (Master Holder Algebraic Combinator):
+/-- Part 3 (Theorem 1, Master Holder Algebraic Combinator):
     Combines the Holder fourth-norm factor `A <= dC * dQ` and weighted HS bound `B <= lam * dQ`
     into `L^2 <= lam * dC * dQ^2` for all nonnegative naturals. -/
 theorem master_holder_combinator (L A B dC dQ lam : Nat)
@@ -190,7 +190,7 @@ theorem master_holder_combinator (L A B dC dQ lam : Nat)
       _ = (lam * dC) * (dQ * dQ) := by rw [Nat.mul_comm dC lam]
   exact Nat.le_trans hHolder (h2 ▸ h1)
 
-/-- Theorem 4 (Equality Rigidity Algebra for Theorem 3):
+/-- Part 4 (Theorem 3, Equality Rigidity Algebra):
     For positive integers `p, p', q, q' > 0`, simultaneous product equations
     `p * q' = p' * q` and `p * q = p' * q'` force `p = p'` and `q = q'`.
     This is the exact algebraic step separating commutation with `I_X otimes rho_A otimes I_B`
@@ -232,7 +232,7 @@ theorem eigenspace_separation (p p' q q' : Nat)
     exact Nat.eq_of_mul_eq_mul_left hp' h2
   exact ⟨heq_p, hq_eq⟩
 
-/-- Theorem 5 (Perfect-Square Obstruction for Classical Registers, Theorem 3):
+/-- Part 5 (Theorem 3(2), Perfect-Square Obstruction for Classical Registers):
     If `dC * r^2 = k^2` with `r > 0`, then `dC` is a perfect square (`exists m, dC = m * m`).
     Constructive proof via `Nat.gcd` with zero classical axioms. -/
 theorem classical_equality_perfect_square (dC r k : Nat) (hr : 0 < r)
@@ -310,7 +310,7 @@ theorem classical_non_square_3 : Not (exists m : Nat, 3 = m * m) := by
       exact Nat.mul_le_mul h1 h1
     omega
 
-/-- Theorem 6 (Universal Classical-Qubit Sym/Asym Trace-Norm Bounds):
+/-- Part 6 (Theorem 2(2), Universal Classical-Qubit Sym/Asym Trace-Norm Bounds):
     For all `d >= 2`, `1 + (d - 1) / d^2 <= 5/4` and `(1 + (d - 1)/d^2)^2 < 2`. -/
 theorem sym_asym_trace_norm_le_five_quarters (d : Nat) (hd : 2 <= d) :
     4 * (d * d + d - 1) <= 5 * (d * d) := by
@@ -347,7 +347,7 @@ theorem sym_asym_trace_norm_lt_sqrt2 (d : Nat) (hd : 2 <= d) :
       _ = 25 * (d * d * (d * d)) := (Nat.mul_assoc 5 5 _).symm
   omega
 
-/-- Theorem 7 (Exact Schatten-p Phase-Transition Violation Certificates for `p > 2`):
+/-- Part 7 (Theorem 2(2), Exact Schatten-p Phase-Transition Violation Certificates for `p > 2`):
     Verifies exact integer strict violations of `||rho^{T_B}||_p^p <= 2 * ||rho_A||_p^p * ||rho_B||_p^p`
     for `(d, p) in {(2, 6), (4, 4), (8, 3)}`. -/
 theorem schatten_p_violation_d2_p6 :
@@ -359,7 +359,7 @@ theorem schatten_p_violation_d4_p4 :
 theorem schatten_p_violation_d8_p3 :
     (2 * 8 * 8 - 2) + (8 - 1) ^ 3 + (8 + 1) ^ 3 > 2 * (8 * 8) * 2 ^ 3 := by decide
 
-/-- Theorem 8 (Separable-Marginal Locking Certificate at `d = 4`, Theorem 5):
+/-- Part 8 (Theorem 5, Separable-Marginal Locking Certificate at `d = 4`):
     Verifies (a) 4x4 Sylvester-Hadamard orthogonality `H_2 * H_2^T = 4 I_4` over `Int`,
     (b) exact trace norm `8 * (1/8) + 32 * (1/16) = 3 > 2 = dX`,
     (c) master bound `3 <= 2 * sqrt(4) = 4`. -/
@@ -380,7 +380,7 @@ theorem had4_orthogonal :
 theorem locking_d4_beats_product_bound :
     8 * 2 + 32 * 1 = 3 * 16 /\ 3 > 2 /\ 3 <= 2 * 2 := by decide
 
-/-- Theorem 9 (Universal Exponent Tightness of Master Bound on Locking Family):
+/-- Part 9 (Theorem 5, Universal Exponent Tightness of Master Bound on Locking Family):
     For all `s >= 1`, `1 + s <= 2 * s` (corresponding to `1 + sqrt(d) <= 2 sqrt(d)`),
     and for all `d >= 2`, `1 < d` (so `1 + sqrt(d) > 2 = dX`). -/
 theorem locking_master_bound_universal (s : Nat) (hs : 1 <= s) :

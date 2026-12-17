@@ -12,7 +12,9 @@
     "norm_B_sq": "2431057/2640625",
     "norm_Z_sq": "2431057/2640625",
     "bound_dX": 2,
-    "strict_gap": "2850193/2640625"
+    "strict_gap": "2850193/2640625",
+    "det_v_exact": "864/21125",
+    "trace_norm_exact": "22853/21125"
   },
   "cert_2_exact_equality": {
     "quantum_dX2_trace_norm": "2",
@@ -24,6 +26,7 @@
     "d=2_trace_norm": "5/4",
     "d=3_trace_norm": "11/9",
     "d=4_trace_norm": "19/16",
+    "d=8_trace_norm": "71/64",
     "strict_p_gt_2_violations": {
       "d=2_p=6": {
         "lhs_num": 736,
@@ -51,7 +54,7 @@
     "rank_abs_rho_TB": 40,
     "trace_norm_exact": "3",
     "no_locking_product_bound": 2,
-    "dmax_lambda_exact": 4,
+    "dmax_lambda_feasible": 4,
     "master_bound_exact": 4
   },
   "cert_5_dmax_correlated_nonproduct": {

@@ -14,13 +14,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Python dependencies
-        run: python -m pip install --upgrade pip pytest mpmath
-      - name: Layer 1 - Exact zero-float rational certificates
-        run: python -W error verify/verify_zero_float.py
-      - name: Layer 2 - 50-digit mpmath verification
+      - name: Install Python dependencies and record versions
+        run: |
+          python -m pip install --upgrade pip pytest mpmath
+          python --version
+          python -c "import mpmath, pytest; print('mpmath:', mpmath.__version__, 'pytest:', pytest.__version__)"
+      - name: Layer 1 - Exact zero-float rational certificates (verify committed JSON match)
+        run: python -W error verify/verify_zero_float.py --check
+      - name: Layer 2 - 60-digit mpmath numerical consistency checks
         run: python -W error verify/hp_check.py
-      - name: Layer 3 - Adversarial pytest suite
+      - name: Layer 3 - Integrated regression and adversarial pytest suite
         run: pytest -v -W error tests/test_suite.py
 
   lean-verification:
@@ -31,21 +34,66 @@ jobs:
         run: |
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
-      - name: Build Pure-Init Lean 4.36.0 and audit axioms
+      - name: Build Pure-Init Lean 4.36.0 and run strict whitelist axiom parser
         working-directory: lean
         run: |
+          lean --version
           lake build --wfail
           lake env lean -DwarningAsError=true AuditAxioms.lean > axioms.out
           cat axioms.out
           python3 - << 'PYEOF'
+          import re
           from pathlib import Path
+
           src = Path("HorodeckiOppenheimWinter.lean").read_text(encoding="utf-8")
           for bad in ("sorry", "admit", "native_decide", "axiom "):
               assert bad not in src, f"Forbidden token in Lean source: {bad}"
-          ax = Path("axioms.out").read_text(encoding="utf-8")
-          for bad_ax in ("sorryAx", "Classical.choice", "Lean.ofReduceBool", "Lean.trustCompiler"):
-              assert bad_ax not in ax, f"Forbidden axiom detected: {bad_ax}"
-          lines = [l for l in ax.splitlines() if "HorodeckiOppenheimWinter." in l]
-          assert len(lines) == 17, f"Expected 17 audited declarations, got {len(lines)}"
-          print(f"LEAN_AXIOM_AUDIT_OK ({len(lines)} declarations, axioms <= {{propext, Quot.sound}})")
+
+          allowed = {"propext", "Quot.sound"}
+          ax_lines = [l.strip() for l in Path("axioms.out").read_text(encoding="utf-8").splitlines() if l.strip()]
+          parsed = {}
+          pat_dep = re.compile(r"^'(HorodeckiOppenheimWinter\.[^']+)' depends on axioms: \[([^\]]*)\]$")
+          pat_none = re.compile(r"^'(HorodeckiOppenheimWinter\.[^']+)' does not depend on any axioms$")
+          for line in ax_lines:
+              m1 = pat_dep.match(line)
+              m2 = pat_none.match(line)
+              if m1:
+                  name = m1.group(1)
+                  axioms = {a.strip() for a in m1.group(2).split(",") if a.strip()}
+                  assert axioms <= allowed, f"{name} uses disallowed axioms: {axioms - allowed}"
+                  parsed[name] = axioms
+              elif m2:
+                  parsed[m2.group(1)] = set()
+              else:
+                  raise AssertionError(f"Unexpected AuditAxioms output line: {line}")
+
+          assert len(parsed) == 17, f"Expected 17 audited declarations, got {len(parsed)}"
+          print(f"LEAN_WHITELIST_AXIOM_AUDIT_OK ({len(parsed)} declarations, all axioms <= {sorted(allowed)})")
+          PYEOF
+
+  latex-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile paper/main.tex with pdflatex
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper
+          args: -pdf -interaction=nonstopmode -halt-on-error
+      - name: Audit LaTeX log for zero warnings, overfull/underfull hboxes, and undefined refs
+        working-directory: paper
+        run: |
+          python3 - << 'PYEOF'
+          import re
+          from pathlib import Path
+
+          log = Path("main.log").read_text(encoding="utf-8", errors="replace")
+          bad = [
+              line for line in log.splitlines()
+              if re.search(r"Warning|Overfull|Underfull|LaTeX Error|Undefined control sequence|multiply defined", line)
+          ]
+          assert not bad, "LaTeX warnings/boxes detected:\n" + "\n".join(bad[:30])
+          assert Path("main.pdf").stat().st_size > 10000
+          print("LATEX_CI_CLEAN_ZERO_WARNINGS_OK")
           PYEOF

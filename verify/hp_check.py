@@ -1,5 +1,7 @@
-"""50-digit high-precision mpmath verification suite for the resolution of the
-Horodecki-Oppenheim-Winter (2009) no-locking conjecture for logarithmic negativity.
+"""High-precision mpmath numerical consistency suite (working precision dps = 60,
+tolerance 1e-45) for:
+  "Resolution of the Horodecki-Oppenheim-Winter No-Locking Conjecture
+   for Logarithmic Negativity"
 
 Author: Lluis Eriksson
 License: MIT
@@ -7,28 +9,26 @@ License: MIT
 
 import mpmath as mp
 
-mp.mp.dps = 55
+mp.mp.dps = 60
 TOL = mp.mpf("1e-45")
 
 
 def sv_mp(A):
-    """Singular values of an mpmath matrix via eigenvalues of A^H A (exact Hermitian)."""
-    # For Hermitian A, eigenvalues of A give singular values |lambda| directly.
+    """Singular values of an mpmath matrix."""
     n = A.rows
-    H = A
-    # Check if Hermitian
     is_herm = True
     for i in range(n):
         for j in range(i, n):
-            if abs(H[i, j] - mp.conj(H[j, i])) > mp.mpf("1e-40"):
+            if abs(A[i, j] - mp.conj(A[j, i])) > mp.mpf("1e-45"):
                 is_herm = False
                 break
         if not is_herm:
             break
     if is_herm:
-        evals = mp.eigsy(H, eigvals_only=True) if all(mp.im(H[i, j]) == 0 for i in range(n) for j in range(n)) else mp.eighe(H, eigvals_only=True)
+        is_real = all(mp.im(A[i, j]) == 0 for i in range(n) for j in range(n))
+        evals = mp.eigsy(A, eigvals_only=True) if is_real else mp.eighe(A, eigvals_only=True)
         return [abs(ev) for ev in evals]
-    AHA = H.H * H
+    AHA = A.H * A
     evals = mp.eighe(AHA, eigvals_only=True)
     return [mp.sqrt(max(mp.mpf(0), mp.re(ev))) for ev in evals]
 
@@ -57,22 +57,25 @@ def pt_B_mp(M, dX, dA, dB):
     return R
 
 
-def check_1_nonflat_50digit():
-    """Verify Theorem 1 & Theorem 2 (p in [1, 2]) at 50 digits on the non-flat rational state."""
+def check_1_nonflat():
+    """Independently reconstruct Certificate 1 and check Theorem 1 & Theorem 2 (p in [1,2])
+    and exact rational trace norm 22853/21125 at 60-digit working precision.
+    """
     dX, dA, dB = 2, 2, 2
     pA = [mp.mpf(16) / 25, mp.mpf(9) / 25]
     pB = [mp.mpf(144) / 169, mp.mpf(25) / 169]
     sA = [mp.mpf(4) / 5, mp.mpf(3) / 5]
     sB = [mp.mpf(12) / 13, mp.mpf(5) / 13]
     u = [mp.mpf(2), mp.mpf(1), mp.mpf(2), mp.mpf(4)]
-    H = mp.matrix([[((mp.mpf(1) if i == j else mp.mpf(0)) - mp.mpf(2) / 25 * u[i] * u[j]) for j in range(4)] for i in range(4)])
+    U = mp.matrix([[((mp.mpf(1) if i == j else mp.mpf(0)) - mp.mpf(2) / 25 * u[i] * u[j])
+                    for j in range(4)] for i in range(4)])
     M = mp.zeros(8, 8)
     for i in range(4):
         M[i, i] = mp.mpf("0.5")
         M[4 + i, 4 + i] = mp.mpf("0.5")
         for j in range(4):
-            M[i, 4 + j] = mp.mpf("0.5") * H[i, j]
-            M[4 + i, j] = mp.mpf("0.5") * H[j, i]
+            M[i, 4 + j] = mp.mpf("0.5") * U[i, j]
+            M[4 + i, j] = mp.mpf("0.5") * U[j, i]
     w = [sA[i] * sB[j] for _ in range(2) for i in range(2) for j in range(2)]
     rho = mp.zeros(8, 8)
     for r in range(8):
@@ -88,13 +91,65 @@ def check_1_nonflat_50digit():
         rhs = mp.power(mp.mpf(dX), mp.mpf(1) / p) * nA * nB
         assert lhs <= rhs + TOL, f"Failed at p={p_str}: {lhs} > {rhs}"
     tn = schatten_mp(rho_TB, 1)
-    assert mp.mpf("1.05") < tn < mp.mpf(2) - mp.mpf("0.1")
-    return mp.nstr(tn, 30)
+    exact_tn = mp.mpf(22853) / 21125
+    assert abs(tn - exact_tn) < TOL
+    return mp.nstr(tn, 50)
 
 
-def check_2_locking_dft_50digit():
-    """Verify exact locking trace norm 1 + sqrt(d) for DFT unitaries at d=2,3,4,5,6
-    and check against Theorem 1(1) master bound 2*sqrt(d) at 50 digits.
+def check_2_equality_and_ghz():
+    """Independently reconstruct Certificates 2 (quantum dX=2,3 and classical dC=4)
+    and Certificate 5 (GHZ_3) in mpmath and verify trace norms and Schatten-p saturation.
+    """
+    # Cert 2(a): rho_A = diag(3/4, 1/4) otimes |Phi_2^+><Phi_2^+|_{XB}
+    pA = [mp.mpf(3) / 4, mp.mpf(1) / 4]
+    pB = [mp.mpf(1) / 2, mp.mpf(1) / 2]
+    rho_q2 = mp.zeros(8, 8)
+    for i in range(2):
+        for x in range(2):
+            for xp in range(2):
+                rho_q2[x * 4 + i * 2 + x, xp * 4 + i * 2 + xp] = pA[i] / 2
+    rho_q2_TB = pt_B_mp(rho_q2, 2, 2, 2)
+    for p_str in ["1", "1.5", "2"]:
+        p = mp.mpf(p_str)
+        lhs = schatten_mp(rho_q2_TB, p)
+        nA = mp.power(sum(mp.power(x, p) for x in pA), mp.mpf(1) / p)
+        nB = mp.power(sum(mp.power(x, p) for x in pB), mp.mpf(1) / p)
+        rhs = mp.power(mp.mpf(2), mp.mpf(1) / p) * nA * nB
+        assert abs(lhs - rhs) < TOL
+
+    # Cert 2(b): |Phi_3^+><Phi_3^+|_{XB}
+    rho_q3 = mp.zeros(9, 9)
+    for x in range(3):
+        for xp in range(3):
+            rho_q3[x * 3 + x, xp * 3 + xp] = mp.mpf(1) / 3
+    tn_q3 = schatten_mp(pt_B_mp(rho_q3, 3, 1, 3), 1)
+    assert abs(tn_q3 - 3) < TOL
+
+    # Cert 2(c): Classical dC=4 uniform Bell ensemble
+    bells = [
+        [1, 0, 0, 1],
+        [1, 0, 0, -1],
+        [0, 1, 1, 0],
+        [0, 1, -1, 0],
+    ]
+    tn_c4 = mp.mpf(0)
+    for v in bells:
+        blk = mp.matrix([[mp.mpf(v[r] * v[c]) / 8 for c in range(4)] for r in range(4)])
+        tn_c4 += schatten_mp(pt_B_mp(blk, 1, 2, 2), 1)
+    assert abs(tn_c4 - 2) < TOL
+
+    # Cert 5: GHZ_3
+    ghz = mp.zeros(8, 8)
+    ghz[0, 0] = ghz[7, 7] = ghz[0, 7] = ghz[7, 0] = mp.mpf("0.5")
+    tn_ghz = schatten_mp(pt_B_mp(ghz, 2, 2, 2), 1)
+    assert abs(tn_ghz - 2) < TOL
+    assert tn_ghz <= 2 * mp.sqrt(2) + TOL
+    return {"q2_tn": "2", "q3_tn": mp.nstr(tn_q3, 50), "c4_tn": mp.nstr(tn_c4, 50), "ghz_tn": mp.nstr(tn_ghz, 50)}
+
+
+def check_3_locking_dft():
+    """Verify exact locking trace norm 1 + sqrt(d) for DFT unitaries at d=2,3,4,5
+    and compare against Theorem 1(1) bound 2*sqrt(d) at 60-digit working precision.
     """
     out = {}
     for d in [2, 3, 4, 5]:
@@ -118,15 +173,12 @@ def check_2_locking_dft_50digit():
         assert abs(tn - exact) < TOL, f"d={d}: |{tn} - {exact}| >= TOL"
         assert tn > mp.mpf(2) + mp.mpf("0.4")
         assert tn <= mp.mpf(2) * mp.sqrt(d) + TOL
-        out[f"d={d}"] = mp.nstr(tn, 30)
+        out[f"d={d}"] = mp.nstr(tn, 50)
     return out
 
 
-def check_3_schatten_p_transition_50digit():
+def check_4_schatten_p_transition():
     """Verify exact Schatten-p phase transition at p = 2 on the symmetric/antisymmetric family."""
-    # Exact formula: ||rho_{CAB}^{(d) T_B}||_p / (2^{1/p} ||rho_A||_p ||rho_B||_p)
-    # = [ ( (2 d^2 - 2) + (d - 1)^p + (d + 1)^p ) / (2 d^2 * 2^p) ]^{1/p}
-    # Verify <= 1 for p in [1, 2] and > 1 for p > 2 at large d.
     for p_str in ["1", "1.5", "2"]:
         p = mp.mpf(p_str)
         for d in [2, 3, 4, 8, 16, 64]:
@@ -134,7 +186,6 @@ def check_3_schatten_p_transition_50digit():
             den = mp.mpf(2 * d * d) * mp.power(2, p)
             ratio = mp.power(num / den, mp.mpf(1) / p)
             assert ratio <= mp.mpf(1) + TOL
-    # For p = 2.05, 2.5, 3, 4, 6 verify strict violation > 1 at explicit d
     tests = [("2.05", 10**20), ("2.5", 256), ("3", 8), ("4", 4), ("6", 2)]
     out = {}
     for p_str, d in tests:
@@ -143,35 +194,46 @@ def check_3_schatten_p_transition_50digit():
         den = mp.mpf(2 * d * d) * mp.power(2, p)
         ratio = mp.power(num / den, mp.mpf(1) / p)
         assert ratio > mp.mpf(1) + mp.mpf("1e-3"), f"p={p_str}, d={d}: ratio={ratio}"
-        out[f"p={p_str}_d={d}"] = mp.nstr(ratio, 25)
+        out[f"p={p_str}_d={d}"] = mp.nstr(ratio, 50)
     return out
 
 
-def check_4_infinite_dim_truncation_50digit():
-    """Verify Theorem 4 truncation uniformity on an infinite-dimensional thermal/geometric
-    state with dX=2, rho_A = (1-r) sum_{i>=0} r^i |i><i|, rho_B = (1-s) sum_{j>=0} s^j |j><j|,
-    and rho_{XAB} = rho_A otimes (sum_{k>=0} (1-s^2) s^{2k} |Phi_2^+><Phi_2^+|_{X, {2k,2k+1}})?
-    Wait: for |Phi_2^+> on pairs {2k, 2k+1}, rho_B has eigenvalues (1-s^2)/2 * s^{2k} with mult 2,
-    which saturates ||rho_N^{T_B}||_1 = 2 * alpha_N -> 2 as N -> infinity!
+def check_5_infinite_dim_truncation():
+    """Independently construct concrete finite-rank truncated operators R_N rho R_N
+    for an infinite-dimensional thermal/geometric state and compute their partial-transpose
+    trace norms directly via eigenvalue decomposition (not via the analytic formula).
     """
     r = mp.mpf("0.5")
     s = mp.mpf("0.6")
     vals = {}
-    for K in [1, 2, 4, 8, 16]:
-        # Truncate A to N=2K modes and B to K degenerate pairs (2K modes)
-        # alpha_K = (1 - r^{2K}) * (1 - s^{2K})
-        alpha_K = (1 - mp.power(r, 2 * K)) * (1 - mp.power(s, 2 * K))
-        # Exact partial transpose trace norm of truncated operator is 2 * alpha_K
-        tn_K = mp.mpf(2) * alpha_K
+    # (a) Concrete truncated matrices for rho_A = (1-r) sum r^i |i><i| otimes
+    #     sum_{k>=0} (1-s^2) s^{2k} |Phi_2^+><Phi_2^+|_{X, {2k, 2k+1}}, truncated to
+    #     K pairs (dA = 2K, dB = 2K, total dim = 2 * 2K * 2K = 8 K^2) for K = 1, 2, 3:
+    for K in [1, 2, 3]:
+        dA = 2 * K
+        dB = 2 * K
+        D = 2 * dA * dB
+        rho_N = mp.zeros(D, D)
+        for i in range(dA):
+            wi = (1 - r) * mp.power(r, i)
+            for k in range(K):
+                wk = (1 - s * s) * mp.power(s, 2 * k)
+                for x in range(2):
+                    for xp in range(2):
+                        r_idx = x * (dA * dB) + i * dB + (2 * k + x)
+                        c_idx = xp * (dA * dB) + i * dB + (2 * k + xp)
+                        rho_N[r_idx, c_idx] = wi * wk / 2
+        tn_K = schatten_mp(pt_B_mp(rho_N, 2, dA, dB), 1)
+        alpha_K = (1 - mp.power(r, dA)) * (1 - mp.power(s, dB))
+        assert abs(tn_K - 2 * alpha_K) < TOL
         assert tn_K <= mp.mpf(2) + TOL
-        vals[f"K={K}"] = mp.nstr(tn_K, 25)
-    # Also verify non-commuting truncated state with dX=2, N=4 modes on B (distinct geometric spectrum)
-    # and check strict inequality < 2
+        vals[f"concrete_K={K}"] = mp.nstr(tn_K, 50)
+
+    # (b) Non-commuting truncated state with dX=2, dA=2, dB=4 (distinct geometric eigenvalues)
     pA = [(1 - r) * mp.power(r, i) for i in range(2)]
     pB = [(1 - s) * mp.power(s, j) for j in range(4)]
     pA = [x / sum(pA) for x in pA]
     pB = [x / sum(pB) for x in pB]
-    # Build coherent X with M = (1/2) [[I, U], [U^H, I]] where U is 8x8 DFT
     nAB = 8
     U = mp.matrix(nAB, nAB)
     for a in range(nAB):
@@ -191,19 +253,21 @@ def check_4_infinite_dim_truncation_50digit():
             rho[a, b] = w[a] * M[a, b] * w[b]
     tn_nc = schatten_mp(pt_B_mp(rho, 2, 2, 4), 1)
     assert tn_nc <= mp.mpf(2) - mp.mpf("0.1")
-    vals["noncomm_2x2x4"] = mp.nstr(tn_nc, 25)
+    vals["noncomm_2x2x4"] = mp.nstr(tn_nc, 50)
     return vals
 
 
 def main():
-    r1 = check_1_nonflat_50digit()
-    r2 = check_2_locking_dft_50digit()
-    r3 = check_3_schatten_p_transition_50digit()
-    r4 = check_4_infinite_dim_truncation_50digit()
+    r1 = check_1_nonflat()
+    r2 = check_2_equality_and_ghz()
+    r3 = check_3_locking_dft()
+    r4 = check_4_schatten_p_transition()
+    r5 = check_5_infinite_dim_truncation()
     print("HP_CHECK_1_NONFLAT:", r1)
-    print("HP_CHECK_2_LOCKING_DFT:", r2)
-    print("HP_CHECK_3_SCHATTEN_P:", r3)
-    print("HP_CHECK_4_INFDIM_TRUNC:", r4)
+    print("HP_CHECK_2_EQ_GHZ:", r2)
+    print("HP_CHECK_3_LOCKING_DFT:", r3)
+    print("HP_CHECK_4_SCHATTEN_P:", r4)
+    print("HP_CHECK_5_INFDIM_TRUNC:", r5)
     print("HP_ALL_PASS")
 
 
