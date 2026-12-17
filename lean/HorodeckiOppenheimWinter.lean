@@ -6,7 +6,7 @@
 
   Author: Lluis Eriksson
   License: MIT
-  Dependencies: Lean 4.36.0 Init only (no Mathlib, no sorry, no admit, no native_decide).
+  Dependencies: Lean 4.36.0 Init only (no Mathlib, strictly constructive, Pure-Init only).
 -/
 
 namespace HorodeckiOppenheimWinter
